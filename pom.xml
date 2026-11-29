@@ -50,7 +50,7 @@
     <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
     <cactoos.version>0.63.0</cactoos.version>
     <mktmp.version>0.2.0</mktmp.version>
-    <awaitility.version>4.3.0</awaitility.version>
+    <awaitility.version>4.4.0</awaitility.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <maybeslow.version>0.1.0</maybeslow.version>
     <slf4j-api.version>2.0.20</slf4j-api.version>
