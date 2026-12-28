@@ -28,9 +28,11 @@ import com.github.roroche.kstreamsmatchers.topics.PolledRecords;
 import com.github.roroche.kstreamsmatchers.topics.SimplePollingPolicy;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.streams.KeyValue;
 import org.awaitility.core.DurationFactory;
@@ -69,6 +71,13 @@ import org.hamcrest.collection.IsIterableContainingInOrder;
 public final class ConsumerPolls<K, V> extends TypeSafeDiagnosingMatcher<Consumer<K, V>> {
 
     /**
+     * First batch by source identity, shared by matching and diagnostics.
+     */
+    // A Map would promise equality semantics that identity keys deliberately bypass.
+    @SuppressWarnings("PMD.LooseCoupling")
+    private final IdentityHashMap<Consumer<K, V>, List<KafkaRecord<K, V>>> batches;
+
+    /**
      * The expected records to be polled.
      */
     private final Matcher<Iterable<? extends KafkaRecord<K, V>>> expected;
@@ -89,6 +98,52 @@ public final class ConsumerPolls<K, V> extends TypeSafeDiagnosingMatcher<Consume
     private final int size;
 
     /**
+     * Match one record per expectation in order.
+     * <pre>{@code
+     * new ConsumerPolls<>(new KeyValueMatches<>(
+     *     new IsEqual<>("order-123"), new IsValidatedOrder()
+     * ))
+     * }</pre>
+     *
+     * @param first First record matcher
+     * @param rest Remaining record matchers
+     */
+    @SafeVarargs
+    public ConsumerPolls(
+        final Matcher<? super KafkaRecord<K, V>> first,
+        final Matcher<? super KafkaRecord<K, V>>... rest
+    ) {
+        this(
+            DurationFactory.of(1, TimeUnit.MINUTES),
+            new FixedPollInterval(DurationFactory.of(200, TimeUnit.MILLISECONDS)),
+            first,
+            rest
+        );
+    }
+
+    /**
+     * Match ordered records with a polling policy.
+     *
+     * @param timeout Maximum wait
+     * @param interval Poll interval
+     * @param first First record matcher
+     * @param rest Remaining record matchers
+     */
+    @SafeVarargs
+    public ConsumerPolls(
+        final Duration timeout,
+        final PollInterval interval,
+        final Matcher<? super KafkaRecord<K, V>> first,
+        final Matcher<? super KafkaRecord<K, V>>... rest
+    ) {
+        this(
+            timeout,
+            interval,
+            Stream.concat(Stream.of(first), Arrays.stream(rest)).toList()
+        );
+    }
+
+    /**
      * Secondary ctor, for convenience.
      *
      * @param timeout The maximum duration to wait for the expected records to be polled
@@ -98,12 +153,10 @@ public final class ConsumerPolls<K, V> extends TypeSafeDiagnosingMatcher<Consume
     public ConsumerPolls(
         final Duration timeout,
         final PollInterval interval,
-        final List<Matcher<KafkaRecord<K, V>>> expected
+        final List<? extends Matcher<? super KafkaRecord<K, V>>> expected
     ) {
         this(
-            IsIterableContainingInOrder.contains(
-                expected.toArray(Matcher[]::new)
-            ),
+            new IsIterableContainingInOrder<>(new ListOf<>(expected)),
             timeout,
             interval,
             expected.size()
@@ -178,6 +231,7 @@ public final class ConsumerPolls<K, V> extends TypeSafeDiagnosingMatcher<Consume
         final PollInterval interval,
         final int size
     ) {
+        this.batches = new IdentityHashMap<>();
         this.expected = expected;
         this.timeout = timeout;
         this.interval = interval;
@@ -191,15 +245,17 @@ public final class ConsumerPolls<K, V> extends TypeSafeDiagnosingMatcher<Consume
 
     @Override
     protected boolean matchesSafely(final Consumer<K, V> consumer, final Description description) {
-        final List<KafkaRecord<K, V>> records =
-            new PolledRecords<>(
-                consumer,
+        final List<KafkaRecord<K, V>> records = this.batches.computeIfAbsent(
+            consumer,
+            (final Consumer<K, V> source) -> new PolledRecords<>(
+                source,
                 new SimplePollingPolicy(
                     this.timeout,
                     this.interval,
                     this.size
                 )
-            );
+            )
+        );
         boolean matches = true;
         if (!this.expected.matches(records)) {
             description.appendText("was ");

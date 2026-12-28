@@ -23,7 +23,11 @@
  */
 package com.github.roroche.kstreamsmatchers.matchers;
 
+import com.github.roroche.kstreamsmatchers.KafkaRecord;
+import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.kafka.streams.KeyValue;
 import org.apache.kafka.streams.TestOutputTopic;
 import org.apache.kafka.streams.test.TestRecord;
@@ -62,9 +66,41 @@ public final class OutputTopicContains<K, V>
     extends TypeSafeDiagnosingMatcher<TestOutputTopic<K, V>> {
 
     /**
+     * First batch by source identity, shared by matching and diagnostics.
+     */
+    // A Map would promise equality semantics that identity keys deliberately bypass.
+    @SuppressWarnings("PMD.LooseCoupling")
+    private final IdentityHashMap<TestOutputTopic<K, V>, List<TestRecord<K, V>>> batches;
+
+    /**
      * The matcher for the records in the output topic.
      */
     private final Matcher<? super Iterable<TestRecord<K, V>>> expected;
+
+    /**
+     * Match one record per expectation in order.
+     * <pre>{@code
+     * new OutputTopicContains<>(new KeyValueMatches<>(
+     *     new IsEqual<>("order-123"), new IsValidatedOrder()
+     * ))
+     * }</pre>
+     *
+     * @param first First record matcher
+     * @param rest Remaining record matchers
+     */
+    @SafeVarargs
+    public OutputTopicContains(
+        final Matcher<? super KafkaRecord<K, V>> first,
+        final Matcher<? super KafkaRecord<K, V>>... rest
+    ) {
+        this(
+            new IsIterableContainingInOrder<TestRecord<K, V>>(
+                Stream.concat(Stream.of(first), Arrays.stream(rest))
+                    .<Matcher<? super TestRecord<K, V>>>map(HasTestRecord<K, V>::new)
+                    .toList()
+            )
+        );
+    }
 
     /**
      * Constructs an OutputTopicContains matcher with the given expected records.
@@ -101,6 +137,7 @@ public final class OutputTopicContains<K, V>
     public OutputTopicContains(
         final Matcher<? super Iterable<TestRecord<K, V>>> expected
     ) {
+        this.batches = new IdentityHashMap<>();
         this.expected = expected;
     }
 
@@ -115,7 +152,9 @@ public final class OutputTopicContains<K, V>
         final TestOutputTopic<K, V> topic,
         final Description description
     ) {
-        final List<TestRecord<K, V>> actual = topic.readRecordsToList();
+        final List<TestRecord<K, V>> actual = this.batches.computeIfAbsent(
+            topic, TestOutputTopic::readRecordsToList
+        );
         boolean matches = true;
         if (!this.expected.matches(actual)) {
             description.appendText("was ");
