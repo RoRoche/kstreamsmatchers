@@ -55,6 +55,7 @@
     <maybeslow.version>0.1.0</maybeslow.version>
     <slf4j-api.version>2.0.20</slf4j-api.version>
     <jacoco.version>0.8.16</jacoco.version>
+    <youshallnotpass.offline>false</youshallnotpass.offline>
     <youshallnotpass.version>0.6.0</youshallnotpass.version>
     <jtcop.version>1.4.4</jtcop.version>
     <pitest.version>1.30.2</pitest.version>
@@ -330,7 +331,7 @@
         <artifactId>youshallnotpass-maven-plugin</artifactId>
         <version>${youshallnotpass.version}</version>
         <configuration>
-          <offline>false</offline>
+          <offline>${youshallnotpass.offline}</offline>
           <nullfree>
             <disabled>false</disabled>
             <threshold>0</threshold>

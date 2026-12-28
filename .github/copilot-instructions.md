@@ -21,7 +21,7 @@
   - `mise exec -- mvn -Dtest=OutputTopicContainsTest test`
   - `mise exec -- mvn -Dtest=ConsumerPollsTest#matchesFromKeyValueVarargs test`
 - Local hooks:
-  - `.husky/pre-commit` runs `mise run lint`
+  - `.husky/pre-commit` runs `mise run lint:staged`
   - `.husky/commit-msg` runs `npx commitlint --edit "$1"`
 
 ## Testing standards
