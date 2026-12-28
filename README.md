@@ -163,6 +163,52 @@ final class PassThroughTopologyTest {
 
 The extension creates a fresh `TopologyTestDriver` before each test and closes it afterwards.
 
+### Compose record matchers
+
+Define `IsValidatedOrder` as a Hamcrest `Matcher<Order>` in your application.
+Reuse the same expectation with a test output topic and a Kafka consumer.
+
+```java
+Matcher<KafkaRecord<String, Order>> validated = new KeyValueMatches<>(
+    new IsEqual<>("order-123"),
+    new IsValidatedOrder()
+);
+MatcherAssert.assertThat(outputTopic, new OutputTopicContains<>(validated));
+MatcherAssert.assertThat(consumer, new ConsumerPolls<>(validated));
+```
+
+Each constructor argument describes one record in order. Use Hamcrest `AllOf` to
+check the key, value and metadata of one record. This example expects a validated order
+followed by its deletion.
+
+```java
+MatcherAssert.assertThat(
+    outputTopic,
+    new OutputTopicContains<>(
+        new AllOf<KafkaRecord<String, Order>>(
+            validated,
+            new HasHeaders("source", "shop".getBytes(StandardCharsets.UTF_8)),
+            new HasTimestamp(new IsEqual<>(1700000000000L))
+        ),
+        new AllOf<KafkaRecord<String, Order>>(
+            new HasKey<>("order-123"),
+            new IsTombstone()
+        )
+    )
+);
+```
+
+- Use `HasKey` or `HasValue` alone to check one field. Both accept a value or a Hamcrest matcher.
+- `HasHeaders` checks the last header with the given name and accepts bytes or a byte array matcher.
+- `HasTimestamp` checks epoch milliseconds. A missing test record time or Kafka's
+  `NO_TIMESTAMP` fails the match. A tombstone has a null value.
+- Pass `timeout` and `interval` before the record matchers to customize `ConsumerPolls`.
+  Existing `KeyValue` constructors still check exact equality.
+
+Each `OutputTopicContains` or `ConsumerPolls` instance reads one batch per source
+and reuses it for repeated checks and mismatch descriptions. Create a fresh
+source matcher for the next batch. You can reuse the record matchers.
+
 ## 🤝 Contributing
 
 Contributions are welcome!
