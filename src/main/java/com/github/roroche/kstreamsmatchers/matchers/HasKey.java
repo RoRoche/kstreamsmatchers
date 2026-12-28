@@ -63,7 +63,7 @@ public final class HasKey<K> extends TypeSafeMatcher<WithKey<K>> {
     /**
      * The matcher for the key of the object.
      */
-    private final Matcher<K> expected;
+    private final Matcher<? super K> expected;
 
     /**
      * Constructs a HasKey matcher with the given expected key.
@@ -79,7 +79,7 @@ public final class HasKey<K> extends TypeSafeMatcher<WithKey<K>> {
      *
      * @param expected The matcher for the key of the object
      */
-    public HasKey(final Matcher<K> expected) {
+    public HasKey(final Matcher<? super K> expected) {
         this.expected = expected;
     }
 
@@ -92,5 +92,14 @@ public final class HasKey<K> extends TypeSafeMatcher<WithKey<K>> {
     @Override
     protected boolean matchesSafely(final WithKey<K> actual) {
         return this.expected.matches(actual.key());
+    }
+
+    // @checkstyle ProtectedMethodInFinalClassCheck (9 lines)
+    @SuppressWarnings("allpublic")
+    @Override
+    protected void describeMismatchSafely(
+        final WithKey<K> actual, final Description description
+    ) {
+        this.expected.describeMismatch(actual.key(), description);
     }
 }

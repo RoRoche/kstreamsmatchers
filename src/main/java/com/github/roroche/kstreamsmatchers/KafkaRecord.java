@@ -23,6 +23,7 @@
  */
 package com.github.roroche.kstreamsmatchers;
 
+import java.util.Optional;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.streams.test.TestRecord;
@@ -48,7 +49,13 @@ import org.apache.kafka.streams.test.TestRecord;
  * @param <V> The type of the value
  * @since 0.0.1
  */
-public final class KafkaRecord<K, V> implements WithHeaders, WithKey<K>, WithValue<V> {
+public final class KafkaRecord<K, V>
+    implements WithHeaders, WithKey<K>, WithValue<V>, WithTimestamp {
+
+    /**
+     * Source timestamp in epoch milliseconds.
+     */
+    private final Optional<Long> time;
 
     /**
      * The headers of the record.
@@ -74,7 +81,8 @@ public final class KafkaRecord<K, V> implements WithHeaders, WithKey<K>, WithVal
         this(
             trecord.headers(),
             trecord.key(),
-            trecord.value()
+            trecord.value(),
+            Optional.ofNullable(trecord.timestamp())
         );
     }
 
@@ -87,7 +95,10 @@ public final class KafkaRecord<K, V> implements WithHeaders, WithKey<K>, WithVal
         this(
             crecord.headers(),
             crecord.key(),
-            crecord.value()
+            crecord.value(),
+            Optional.of(crecord.timestamp()).filter(
+                (final Long stamp) -> stamp != ConsumerRecord.NO_TIMESTAMP
+            )
         );
     }
 
@@ -99,9 +110,29 @@ public final class KafkaRecord<K, V> implements WithHeaders, WithKey<K>, WithVal
      * @param value The value of the record
      */
     public KafkaRecord(final Headers headers, final K key, final V value) {
+        this(headers, key, value, Optional.empty());
+    }
+
+    /**
+     * Record with an optional timestamp.
+     *
+     * @param headers Record headers
+     * @param key Record key
+     * @param value Record value
+     * @param time Timestamp in epoch milliseconds
+     */
+    public KafkaRecord(
+        final Headers headers, final K key, final V value, final Optional<Long> time
+    ) {
+        this.time = time;
         this.headers = headers;
         this.key = key;
         this.value = value;
+    }
+
+    @Override
+    public Optional<Long> timestamp() {
+        return this.time;
     }
 
     @Override

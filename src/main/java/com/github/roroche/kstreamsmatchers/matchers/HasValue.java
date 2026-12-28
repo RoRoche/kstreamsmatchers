@@ -63,7 +63,7 @@ public final class HasValue<V> extends TypeSafeMatcher<WithValue<V>> {
     /**
      * The matcher for the value of the object.
      */
-    private final Matcher<V> expected;
+    private final Matcher<? super V> expected;
 
     /**
      * Constructs a HasValue matcher with the given expected value.
@@ -79,7 +79,7 @@ public final class HasValue<V> extends TypeSafeMatcher<WithValue<V>> {
      *
      * @param expected The matcher for the value of the object
      */
-    public HasValue(final Matcher<V> expected) {
+    public HasValue(final Matcher<? super V> expected) {
         this.expected = expected;
     }
 
@@ -92,5 +92,14 @@ public final class HasValue<V> extends TypeSafeMatcher<WithValue<V>> {
     @Override
     protected boolean matchesSafely(final WithValue<V> actual) {
         return this.expected.matches(actual.value());
+    }
+
+    // @checkstyle ProtectedMethodInFinalClassCheck (9 lines)
+    @SuppressWarnings("allpublic")
+    @Override
+    protected void describeMismatchSafely(
+        final WithValue<V> actual, final Description description
+    ) {
+        this.expected.describeMismatch(actual.value(), description);
     }
 }

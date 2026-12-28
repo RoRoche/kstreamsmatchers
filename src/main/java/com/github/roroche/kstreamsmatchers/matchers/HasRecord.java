@@ -33,6 +33,7 @@ import org.apache.kafka.streams.KeyValue;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
+import org.hamcrest.core.AllOf;
 
 /**
  * A Hamcrest matcher that checks if a {@link KafkaRecord} has specific headers, key and value.
@@ -140,5 +141,15 @@ public final class HasRecord<K, V> extends TypeSafeMatcher<KafkaRecord<K, V>> {
         ).allMatch(
             (final Matcher<?> matcher) -> matcher.matches(actual)
         );
+    }
+
+    // @checkstyle ProtectedMethodInFinalClassCheck (10 lines)
+    @Override
+    protected void describeMismatchSafely(
+        final KafkaRecord<K, V> actual, final Description description
+    ) {
+        description.appendValue(actual).appendText(" ");
+        new AllOf<KafkaRecord<K, V>>(this.headers, this.key, this.value)
+            .describeMismatch(actual, description);
     }
 }

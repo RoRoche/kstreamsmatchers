@@ -25,6 +25,7 @@ package com.github.roroche.kstreamsmatchers.matchers;
 
 import com.github.roroche.kstreamsmatchers.WithHeaders;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.Headers;
 import org.hamcrest.Description;
@@ -73,7 +74,7 @@ public final class HasHeaders extends TypeSafeMatcher<WithHeaders> {
     /**
      * The matcher for the value of the header.
      */
-    private final Matcher<byte[]> expected;
+    private final Matcher<? super byte[]> expected;
 
     /**
      * Constructs a HasHeaders matcher with the given key and expected value.
@@ -91,7 +92,7 @@ public final class HasHeaders extends TypeSafeMatcher<WithHeaders> {
      * @param key The key of the header to check
      * @param expected The matcher for the value of the header
      */
-    public HasHeaders(final String key, final Matcher<byte[]> expected) {
+    public HasHeaders(final String key, final Matcher<? super byte[]> expected) {
         this.key = key;
         this.expected = expected;
     }
@@ -121,12 +122,19 @@ public final class HasHeaders extends TypeSafeMatcher<WithHeaders> {
     @SuppressWarnings("nullfree")
     @Override
     protected void describeMismatchSafely(final WithHeaders actual, final Description description) {
-        final Header header = actual.headers().lastHeader(this.key);
-        if (header == null) {
+        final Optional<Header> found = Optional.ofNullable(actual.headers()).map(
+            (final Headers headers) -> headers.lastHeader(this.key)
+        );
+        if (found.isEmpty()) {
             description.appendText("header was missing");
         } else {
-            description.appendText("value was ")
-                .appendValue(new String(header.value(), StandardCharsets.UTF_8));
+            final Header header = found.get();
+            description.appendText("header ").appendValue(this.key).appendText(" ");
+            this.expected.describeMismatch(header.value(), description);
+            if (header.value() != null) {
+                description.appendText(" UTF-8 ")
+                    .appendValue(new String(header.value(), StandardCharsets.UTF_8));
+            }
         }
     }
 }

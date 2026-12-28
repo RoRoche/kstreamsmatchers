@@ -43,14 +43,14 @@ public final class HasTestRecord<K, V> extends TypeSafeMatcher<TestRecord<K, V>>
     /**
      * The delegate matcher for the KafkaRecord converted from the TestRecord.
      */
-    private final Matcher<KafkaRecord<K, V>> delegate;
+    private final Matcher<? super KafkaRecord<K, V>> delegate;
 
     /**
      * Constructs a FromTestRecord matcher with the given delegate matcher.
      *
      * @param delegate The delegate matcher for the KafkaRecord converted from the TestRecord
      */
-    public HasTestRecord(final Matcher<KafkaRecord<K, V>> delegate) {
+    public HasTestRecord(final Matcher<? super KafkaRecord<K, V>> delegate) {
         this.delegate = delegate;
     }
 
@@ -66,5 +66,14 @@ public final class HasTestRecord<K, V> extends TypeSafeMatcher<TestRecord<K, V>>
         return this.delegate.matches(
             new KafkaRecord<>(trecord)
         );
+    }
+
+    // @checkstyle ProtectedMethodInFinalClassCheck (9 lines)
+    @SuppressWarnings("allpublic")
+    @Override
+    protected void describeMismatchSafely(
+        final TestRecord<K, V> actual, final Description description
+    ) {
+        this.delegate.describeMismatch(new KafkaRecord<>(actual), description);
     }
 }
