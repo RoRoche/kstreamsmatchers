@@ -46,7 +46,7 @@ import org.hamcrest.TypeSafeDiagnosingMatcher;
  *
  * @param <K> Store key type
  * @param <V> Store value type
- * @since 0.0.5
+ * @since 0.0.4
  */
 // @checkstyle ProtectedMethodInFinalClassCheck (100 lines)
 @SuppressWarnings("allpublic")

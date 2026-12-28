@@ -35,7 +35,7 @@ import org.cactoos.Scalar;
 /**
  * Count events in a real Kafka window store.
  *
- * @since 0.0.5
+ * @since 0.0.4
  */
 public final class WindowStoreTopology implements Scalar<Topology> {
 

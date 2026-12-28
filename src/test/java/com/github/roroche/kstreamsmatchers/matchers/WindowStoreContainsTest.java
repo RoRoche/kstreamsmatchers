@@ -48,7 +48,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Assertions against real Kafka state stores.
  *
- * @since 0.0.5
+ * @since 0.0.4
  */
 @SuppressWarnings("allpublic")
 @TopologyTest(
