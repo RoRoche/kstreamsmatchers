@@ -24,6 +24,8 @@
 package com.github.roroche.kstreamsmatchers.matchers;
 
 import com.github.roroche.kstreamsmatchers.KafkaRecord;
+import com.github.roroche.kstreamsmatchers.WithKey;
+import com.github.roroche.kstreamsmatchers.WithValue;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
@@ -46,9 +48,14 @@ import org.hamcrest.core.AllOf;
 public final class KeyValueMatches<K, V> extends TypeSafeMatcher<KafkaRecord<K, V>> {
 
     /**
-     * Combined key and value expectations.
+     * Key expectation.
      */
-    private final Matcher<KafkaRecord<K, V>> both;
+    private final Matcher<WithKey<K>> keys;
+
+    /**
+     * Business expectation.
+     */
+    private final Matcher<WithValue<V>> values;
 
     /**
      * Match both parts.
@@ -57,23 +64,29 @@ public final class KeyValueMatches<K, V> extends TypeSafeMatcher<KafkaRecord<K, 
      * @param value Domain expectation
      */
     public KeyValueMatches(final Matcher<? super K> key, final Matcher<? super V> value) {
-        this.both = new AllOf<>(new HasKey<K>(key), new HasValue<V>(value));
+        this.keys = new HasKey<>(key);
+        this.values = new HasValue<>(value);
     }
 
     @Override
     public void describeTo(final Description description) {
-        this.both.describeTo(description);
+        new AllOf<KafkaRecord<K, V>>(this.keys, this.values).describeTo(description);
     }
 
     @Override
     protected boolean matchesSafely(final KafkaRecord<K, V> actual) {
-        return this.both.matches(actual);
+        return this.keys.matches(actual) && this.values.matches(actual);
     }
 
     @Override
     protected void describeMismatchSafely(
         final KafkaRecord<K, V> actual, final Description description
     ) {
-        this.both.describeMismatch(actual, description);
+        if (this.keys.matches(actual)) {
+            description.appendText("key matched; ");
+            this.values.describeMismatch(actual, description);
+        } else {
+            this.keys.describeMismatch(actual, description);
+        }
     }
 }

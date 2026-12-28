@@ -126,14 +126,19 @@ public final class HasHeaders extends TypeSafeMatcher<WithHeaders> {
             (final Headers headers) -> headers.lastHeader(this.key)
         );
         if (found.isEmpty()) {
-            description.appendText("header was missing");
+            description.appendText("header was missing: ").appendValue(this.key);
         } else {
             final Header header = found.get();
-            description.appendText("header ").appendValue(this.key).appendText(" ");
-            this.expected.describeMismatch(header.value(), description);
-            if (header.value() != null) {
-                description.appendText(" UTF-8 ")
-                    .appendValue(new String(header.value(), StandardCharsets.UTF_8));
+            description.appendText("header ").appendValue(this.key).appendText(": ");
+            if (this.expected instanceof IsEqual<?> && header.value() != null) {
+                description.appendText("was ").appendValue(
+                    new String(
+                        header.value(), 0, Math.min(64, header.value().length),
+                        StandardCharsets.UTF_8
+                    )
+                );
+            } else {
+                this.expected.describeMismatch(header.value(), description);
             }
         }
     }

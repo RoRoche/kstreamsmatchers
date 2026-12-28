@@ -68,6 +68,7 @@ public final class HasTimestamp extends TypeSafeMatcher<WithTimestamp> {
     ) {
         final Optional<Long> time = actual.timestamp();
         if (time.isPresent()) {
+            description.appendText("timestamp: ");
             this.expected.describeMismatch(time.get(), description);
         } else {
             description.appendText("timestamp was missing");

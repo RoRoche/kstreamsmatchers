@@ -100,6 +100,7 @@ public final class HasKey<K> extends TypeSafeMatcher<WithKey<K>> {
     protected void describeMismatchSafely(
         final WithKey<K> actual, final Description description
     ) {
-        this.expected.describeMismatch(actual.key(), description);
+        description.appendText("key: ");
+        description.appendDescriptionOf(new FieldMismatch(this.expected, actual.key()));
     }
 }

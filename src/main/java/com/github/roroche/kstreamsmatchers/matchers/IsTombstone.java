@@ -53,4 +53,11 @@ public final class IsTombstone extends TypeSafeMatcher<WithValue<?>> {
     protected boolean matchesSafely(final WithValue<?> actual) {
         return new IsNull<>().matches(actual.value());
     }
+
+    @Override
+    protected void describeMismatchSafely(
+        final WithValue<?> actual, final Description description
+    ) {
+        description.appendText("record had a non-null value");
+    }
 }

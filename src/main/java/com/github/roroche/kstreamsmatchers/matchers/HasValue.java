@@ -24,6 +24,7 @@
 package com.github.roroche.kstreamsmatchers.matchers;
 
 import com.github.roroche.kstreamsmatchers.WithValue;
+import java.util.Optional;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
@@ -100,6 +101,10 @@ public final class HasValue<V> extends TypeSafeMatcher<WithValue<V>> {
     protected void describeMismatchSafely(
         final WithValue<V> actual, final Description description
     ) {
-        this.expected.describeMismatch(actual.value(), description);
+        description.appendText("value: ");
+        if (Optional.ofNullable(actual.value()).isEmpty()) {
+            description.appendText("unexpected tombstone; ");
+        }
+        description.appendDescriptionOf(new FieldMismatch(this.expected, actual.value()));
     }
 }
