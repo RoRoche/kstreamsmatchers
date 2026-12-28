@@ -98,12 +98,12 @@ public final class SessionStoreContains<K, V>
             }
             while (!found && entries.hasNext()) {
                 final KeyValue<Windowed<K>, V> entry = entries.next();
-                final KafkaRecord<K, V> record = new KafkaRecord<>(
+                final KafkaRecord<K, V> candidate = new KafkaRecord<>(
                     new RecordHeaders(), entry.key.key(), entry.value,
                     Optional.of(entry.key.window().start())
                 );
                 final long finish = entry.key.window().end();
-                if (this.expected.matches(record)) {
+                if (this.expected.matches(candidate)) {
                     found = this.end.matches(finish);
                     if (!found) {
                         description.appendText(" session end ");
@@ -111,7 +111,7 @@ public final class SessionStoreContains<K, V>
                     }
                 } else {
                     description.appendText(" session ");
-                    this.expected.describeMismatch(record, description);
+                    this.expected.describeMismatch(candidate, description);
                 }
             }
         }

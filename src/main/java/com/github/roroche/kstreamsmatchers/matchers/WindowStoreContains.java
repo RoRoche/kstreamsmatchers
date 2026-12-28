@@ -106,15 +106,15 @@ public final class WindowStoreContains<K, V>
             }
             while (!found && entries.hasNext()) {
                 final KeyValue<Windowed<K>, V> entry = entries.next();
-                final KafkaRecord<K, V> record = new KafkaRecord<>(
+                final KafkaRecord<K, V> candidate = new KafkaRecord<>(
                     new RecordHeaders(), entry.key.key(), entry.value,
                     Optional.of(entry.key.window().start())
                 );
-                found = this.expected.matches(record);
+                found = this.expected.matches(candidate);
                 if (!found) {
                     description.appendText(" window starting at ")
                         .appendValue(entry.key.window().start()).appendText(" ");
-                    this.expected.describeMismatch(record, description);
+                    this.expected.describeMismatch(candidate, description);
                 }
             }
         }

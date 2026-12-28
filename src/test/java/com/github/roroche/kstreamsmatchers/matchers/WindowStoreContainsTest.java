@@ -44,6 +44,7 @@ import org.hamcrest.core.StringContains;
 import org.hamcrest.core.StringStartsWith;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /**
  * Assertions against real Kafka state stores.
@@ -184,25 +185,45 @@ final class WindowStoreContainsTest {
     ) {
         Assertions.assertThrows(
             IllegalArgumentException.class,
-            () -> new WindowStoreContains<String, Long>(
-                Instant.EPOCH,
-                Instant.ofEpochMilli(3000L),
-                new HasValue<>(
-                    new BaseMatcher<Long>() {
-                        @Override
-                        public boolean matches(final Object value) {
-                            throw new IllegalArgumentException("Invalid aggregate");
-                        }
+            new WindowStoreContainsTest.Evaluation(
+                new WindowStoreContains<>(
+                    Instant.EPOCH,
+                    Instant.ofEpochMilli(3000L),
+                    new HasValue<>(
+                        new BaseMatcher<Long>() {
+                            @Override
+                            public boolean matches(final Object value) {
+                                throw new IllegalArgumentException("Invalid aggregate");
+                            }
 
-                        @Override
-                        public void describeTo(final Description description) {
-                            description.appendText("a valid aggregate");
+                            @Override
+                            public void describeTo(final Description description) {
+                                description.appendText("a valid aggregate");
+                            }
                         }
-                    }
-                )
-            ).matches(new WindowStoreContainsTest.Events(driver).value()),
+                    )
+                ),
+                new WindowStoreContainsTest.Events(driver).value()
+            ),
             "The original exception should reach the caller"
         );
+    }
+
+    /**
+     * Evaluate the matcher after both inputs have been constructed.
+     *
+     * @param matcher Window expectation
+     * @param store Populated store
+     */
+    private record Evaluation(
+        WindowStoreContains<String, Long> matcher,
+        WindowStore<String, Long> store
+    ) implements Executable {
+
+        @Override
+        public void execute() {
+            this.matcher.matches(this.store);
+        }
     }
 
     /**
