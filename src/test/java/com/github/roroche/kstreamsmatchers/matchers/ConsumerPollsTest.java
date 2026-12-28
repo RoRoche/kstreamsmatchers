@@ -256,6 +256,49 @@ final class ConsumerPollsTest {
         );
     }
 
+    @Test
+    void diagnosesPartialBatchAfterTimeout() {
+        MatcherAssert.assertThat(
+            "A timeout should preserve the original count and the missing index",
+            new ConsumerPollsTest.TimedOut(new ConsumerPollsTest.Consumer().value()).toString(),
+            new AllOf<>(
+                new StringContains("expected 2 records, received 1"),
+                new StringContains("missing record at index 1")
+            )
+        );
+    }
+
+    /**
+     * Inspect a timeout after more data becomes available.
+     *
+     * @param source Consumer with a single assigned partition
+     */
+    private record TimedOut(MockConsumer<String, Long> source) {
+
+        @Override
+        public String toString() {
+            this.source.addRecord(
+                new ConsumerRecord<>(ConsumerPollsTest.TOPIC, 0, 0L, "a", 1L)
+            );
+            final ConsumerPolls<String, Long> matcher = new ConsumerPolls<>(
+                Duration.ofMillis(300L),
+                new FixedPollInterval(Duration.ofMillis(10L)),
+                new KeyValue<>("a", 1L), new KeyValue<>("b", 2L)
+            );
+            final StringDescription message = new StringDescription();
+            try {
+                matcher.matches(this.source);
+            } catch (final ConditionTimeoutException failure) {
+                message.appendText(failure.getMessage());
+            }
+            this.source.addRecord(
+                new ConsumerRecord<>(ConsumerPollsTest.TOPIC, 0, 1L, "b", 2L)
+            );
+            matcher.describeMismatch(this.source, message);
+            return message.toString();
+        }
+    }
+
     /**
      * Builds a {@link MockConsumer} assigned to a single partition, ready to have records added.
      *

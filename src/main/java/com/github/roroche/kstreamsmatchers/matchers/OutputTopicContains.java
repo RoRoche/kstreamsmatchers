@@ -35,7 +35,6 @@ import org.cactoos.list.ListOf;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeDiagnosingMatcher;
-import org.hamcrest.collection.IsIterableContainingInOrder;
 
 /**
  * A Hamcrest matcher that checks if a {@link TestOutputTopic} contains specific records in order.
@@ -94,7 +93,7 @@ public final class OutputTopicContains<K, V>
         final Matcher<? super KafkaRecord<K, V>>... rest
     ) {
         this(
-            new IsIterableContainingInOrder<TestRecord<K, V>>(
+            new RecordsInOrder<TestRecord<K, V>>(
                 Stream.concat(Stream.of(first), Arrays.stream(rest))
                     .<Matcher<? super TestRecord<K, V>>>map(HasTestRecord<K, V>::new)
                     .toList()
@@ -107,14 +106,13 @@ public final class OutputTopicContains<K, V>
      *
      * @param expected The expected records in the output topic
      */
-    @SuppressWarnings("unchecked")
     public OutputTopicContains(final List<KeyValue<K, V>> expected) {
         this(
-            IsIterableContainingInOrder.contains(
+            new RecordsInOrder<TestRecord<K, V>>(
                 expected.stream().map(
                     (final KeyValue<K, V> kv) ->
                         new HasTestRecord<>(new HasRecord<>(kv))
-                ).toArray(Matcher[]::new)
+                ).toList()
             )
         );
     }
@@ -153,13 +151,12 @@ public final class OutputTopicContains<K, V>
         final Description description
     ) {
         final List<TestRecord<K, V>> actual = this.batches.computeIfAbsent(
-            topic, TestOutputTopic::readRecordsToList
+            topic, (final TestOutputTopic<K, V> source) -> List.copyOf(source.readRecordsToList())
         );
-        boolean matches = true;
-        if (!this.expected.matches(actual)) {
+        final boolean matches = this.expected.matches(actual);
+        if (!matches && !(description instanceof Description.NullDescription)) {
             description.appendText("was ");
             this.expected.describeMismatch(actual, description);
-            matches = false;
         }
         return matches;
     }

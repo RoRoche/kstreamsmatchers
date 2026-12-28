@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.streams.KeyValue;
+import org.awaitility.core.ConditionTimeoutException;
 import org.awaitility.core.DurationFactory;
 import org.awaitility.pollinterval.FixedPollInterval;
 import org.awaitility.pollinterval.PollInterval;
@@ -42,7 +43,6 @@ import org.cactoos.list.ListOf;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeDiagnosingMatcher;
-import org.hamcrest.collection.IsIterableContainingInOrder;
 
 /**
  * Matcher that checks if a consumer polls the expected records from the given topics.
@@ -156,7 +156,7 @@ public final class ConsumerPolls<K, V> extends TypeSafeDiagnosingMatcher<Consume
         final List<? extends Matcher<? super KafkaRecord<K, V>>> expected
     ) {
         this(
-            new IsIterableContainingInOrder<>(new ListOf<>(expected)),
+            new RecordsInOrder<>(expected),
             timeout,
             interval,
             expected.size()
@@ -247,20 +247,30 @@ public final class ConsumerPolls<K, V> extends TypeSafeDiagnosingMatcher<Consume
     protected boolean matchesSafely(final Consumer<K, V> consumer, final Description description) {
         final List<KafkaRecord<K, V>> records = this.batches.computeIfAbsent(
             consumer,
-            (final Consumer<K, V> source) -> new PolledRecords<>(
-                source,
-                new SimplePollingPolicy(
-                    this.timeout,
-                    this.interval,
-                    this.size
+            (final Consumer<K, V> source) -> List.copyOf(
+                new PolledRecords<>(
+                    source,
+                    new SimplePollingPolicy(
+                        this.timeout,
+                        this.interval,
+                        this.size
+                    ),
+                    true
                 )
             )
         );
-        boolean matches = true;
-        if (!this.expected.matches(records)) {
+        if (records.size() < this.size && description instanceof Description.NullDescription) {
+            throw new ConditionTimeoutException(
+                String.format(
+                    "After %s expected %d records, received %d",
+                    this.timeout, this.size, records.size()
+                )
+            );
+        }
+        final boolean matches = this.expected.matches(records);
+        if (!matches && !(description instanceof Description.NullDescription)) {
             description.appendText("was ");
             this.expected.describeMismatch(records, description);
-            matches = false;
         }
         return matches;
     }

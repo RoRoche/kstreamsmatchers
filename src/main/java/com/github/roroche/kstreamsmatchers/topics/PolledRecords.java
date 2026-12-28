@@ -30,6 +30,7 @@ import java.util.List;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.awaitility.Awaitility;
+import org.awaitility.core.ConditionTimeoutException;
 import org.cactoos.list.ListEnvelope;
 import org.cactoos.scalar.Unchecked;
 
@@ -53,24 +54,42 @@ public final class PolledRecords<K, V> extends ListEnvelope<KafkaRecord<K, V>> {
         final Consumer<K, V> consumer,
         final PollingPolicy policy
     ) {
+        this(consumer, policy, false);
+    }
+
+    /**
+     * Poll an ordered batch, optionally keeping incomplete results for diagnostics.
+     *
+     * @param consumer Source
+     * @param policy Polling limits
+     * @param partial Return received records on timeout instead of throwing
+     * @since 0.0.4
+     */
+    public PolledRecords(
+        final Consumer<K, V> consumer,
+        final PollingPolicy policy,
+        final boolean partial
+    ) {
         super(
             new Unchecked<>(
                 () -> {
                     final List<KafkaRecord<K, V>> records = new ArrayList<>(policy.size());
-                    Awaitility.await().atMost(
-                        policy.timeout()
-                    ).pollInterval(
-                        policy.interval()
-                    ).until(
-                        () -> {
-                            consumer.poll(Duration.ofMillis(500)).forEach(
-                                (final ConsumerRecord<K, V> crecord) -> records.add(
-                                    new KafkaRecord<>(crecord)
-                                )
+                    try {
+                        Awaitility.await().atMost(policy.timeout())
+                            .pollInterval(policy.interval()).until(
+                                () -> {
+                                    for (final ConsumerRecord<K, V> item
+                                        : consumer.poll(Duration.ofMillis(500))) {
+                                        records.add(new KafkaRecord<>(item));
+                                    }
+                                    return records.size() >= policy.size();
+                                }
                             );
-                            return records.size() >= policy.size();
+                    } catch (final ConditionTimeoutException failure) {
+                        if (!partial) {
+                            throw failure;
                         }
-                    );
+                    }
                     return records;
                 }
             ).value()
