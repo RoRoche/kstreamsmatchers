@@ -31,7 +31,7 @@ import org.hamcrest.core.IsEqual;
 /**
  * Check for an empty store, e.g. {@code new StoreIsEmpty()}.
  *
- * @since 0.0.5
+ * @since 0.0.4
  */
 // @checkstyle ProtectedMethodInFinalClassCheck (100 lines)
 @SuppressWarnings("allpublic")
@@ -47,7 +47,8 @@ public final class StoreIsEmpty
 
     @Override
     protected Boolean featureValueOf(final ReadOnlyKeyValueStore<?, ?> store) {
-        try (KeyValueIterator<?, ?> entries = store.all()) {
+        final KeyValueIterator<?, ?> entries = store.all();
+        try (entries) {
             return !entries.hasNext();
         }
     }

@@ -31,7 +31,7 @@ import org.hamcrest.core.IsEqual;
 /**
  * Count actual entries, e.g. {@code new StoreHasSize(2L)}. This scans the store.
  *
- * @since 0.0.5
+ * @since 0.0.4
  */
 // @checkstyle ProtectedMethodInFinalClassCheck (100 lines)
 @SuppressWarnings("allpublic")

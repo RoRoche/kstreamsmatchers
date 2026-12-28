@@ -32,17 +32,20 @@ import org.apache.kafka.streams.TestInputTopic;
 import org.apache.kafka.streams.TopologyTestDriver;
 import org.apache.kafka.streams.state.KeyValueStore;
 import org.cactoos.Scalar;
+import org.hamcrest.Description;
 import org.hamcrest.MatcherAssert;
+import org.hamcrest.StringDescription;
 import org.hamcrest.core.AllOf;
 import org.hamcrest.core.IsEqual;
 import org.hamcrest.core.IsNot;
+import org.hamcrest.core.StringContains;
 import org.hamcrest.core.StringStartsWith;
 import org.junit.jupiter.api.Test;
 
 /**
  * Assertions against real Kafka state stores.
  *
- * @since 0.0.5
+ * @since 0.0.4
  */
 @SuppressWarnings("allpublic")
 @TopologyTest(
@@ -118,6 +121,73 @@ final class StoreContainsTest {
             "A new store should be empty",
             driver.getKeyValueStore("orders-store"),
             new AllOf<>(new StoreIsEmpty(), new StoreHasSize(0L))
+        );
+    }
+
+    @Test
+    void describesRequiredKey() {
+        MatcherAssert.assertThat(
+            "The expected key should appear in the description",
+            new StoreContainsKey<>("abc").toString(),
+            new StringContains("with key \"abc\"")
+        );
+    }
+
+    @Test
+    void describesForbiddenKey() {
+        MatcherAssert.assertThat(
+            "The expected key should appear in the description",
+            new StoreDoesNotContainKey<>("abc").toString(),
+            new StringContains("without key \"abc\"")
+        );
+    }
+
+    @Test
+    void reportsMissingKey(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "The diagnostic should identify the mismatch",
+            StringDescription.asString(
+                (final Description message) -> new StoreContainsKey<>("abc").describeMismatch(
+                    driver.getKeyValueStore("orders-store"), message
+                )
+            ),
+            new StringContains("was missing")
+        );
+    }
+
+    @Test
+    void reportsForbiddenKey(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "The diagnostic should identify the mismatch",
+            StringDescription.asString(
+                (final Description message) -> new StoreDoesNotContainKey<>(
+                    "first"
+                ).describeMismatch(
+                    new StoreContainsTest.Orders(driver).value(), message
+                )
+            ),
+            new StringContains("was present")
+        );
+    }
+
+    @Test
+    void reportsWrongValue(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "The diagnostic should identify the mismatch",
+            StringDescription.asString(
+                (final Description message) -> new StoreContains<String, String>(
+                    new HasValue<>("shipped")
+                ).describeMismatch(
+                    new StoreContainsTest.Orders(driver).value(), message
+                )
+            ),
+            new StringContains("pending")
         );
     }
 

@@ -25,19 +25,19 @@ package com.github.roroche.kstreamsmatchers.matchers;
 
 import java.util.Optional;
 import org.apache.kafka.streams.state.ReadOnlyKeyValueStore;
-import org.hamcrest.FeatureMatcher;
-import org.hamcrest.core.IsEqual;
+import org.hamcrest.Description;
+import org.hamcrest.TypeSafeDiagnosingMatcher;
 
 /**
  * Check key absence, e.g. {@code new StoreDoesNotContainKey<>("order-456")}.
  *
  * @param <K> Store key type
- * @since 0.0.5
+ * @since 0.0.4
  */
 // @checkstyle ProtectedMethodInFinalClassCheck (100 lines)
 @SuppressWarnings("allpublic")
 public final class StoreDoesNotContainKey<K>
-    extends FeatureMatcher<ReadOnlyKeyValueStore<K, ?>, Boolean> {
+    extends TypeSafeDiagnosingMatcher<ReadOnlyKeyValueStore<K, ?>> {
 
     /**
      * Key to look up.
@@ -50,12 +50,22 @@ public final class StoreDoesNotContainKey<K>
      * @param key Store key
      */
     public StoreDoesNotContainKey(final K key) {
-        super(new IsEqual<>(false), "presence of key " + key, "presence of key " + key);
         this.key = key;
     }
 
     @Override
-    protected Boolean featureValueOf(final ReadOnlyKeyValueStore<K, ?> store) {
-        return Optional.ofNullable(store.get(this.key)).isPresent();
+    public void describeTo(final Description description) {
+        description.appendText("store without key ").appendValue(this.key);
+    }
+
+    @Override
+    protected boolean matchesSafely(
+        final ReadOnlyKeyValueStore<K, ?> store, final Description description
+    ) {
+        final boolean matches = Optional.ofNullable(store.get(this.key)).isEmpty();
+        if (!matches) {
+            description.appendText("key ").appendValue(this.key).appendText(" was present");
+        }
+        return matches;
     }
 }

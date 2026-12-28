@@ -44,7 +44,7 @@ import org.hamcrest.core.IsIterableContaining;
  *
  * @param <K> Store key type
  * @param <V> Store value type
- * @since 0.0.5
+ * @since 0.0.4
  */
 // @checkstyle ProtectedMethodInFinalClassCheck (100 lines)
 @SuppressWarnings("allpublic")
@@ -64,8 +64,9 @@ public final class StoreContains<K, V>
     protected Iterable<KafkaRecord<K, V>> featureValueOf(
         final ReadOnlyKeyValueStore<K, V> store
     ) {
-        final List<KafkaRecord<K, V>> records = new ArrayList<>();
-        try (KeyValueIterator<K, V> entries = store.all()) {
+        final List<KafkaRecord<K, V>> records = new ArrayList<>(0);
+        final KeyValueIterator<K, V> entries = store.all();
+        try (entries) {
             while (entries.hasNext()) {
                 final KeyValue<K, V> entry = entries.next();
                 records.add(new KafkaRecord<>(new RecordHeaders(), entry.key, entry.value));
