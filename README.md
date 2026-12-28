@@ -210,6 +210,59 @@ Each `OutputTopicContains` or `ConsumerPolls` instance reads one batch per sourc
 and reuses it for repeated checks and mismatch descriptions. Create a fresh
 source matcher for the next batch. You can reuse the record matchers.
 
+### Read a failed assertion
+
+For an order that still awaits validation, the old message combined the
+expectation and the business matcher's explanation.
+
+#### Before
+
+```text
+Expected: iterable containing [(Key matching "order-123" and Value matching validated order)]
+     but: was item 0: Value matching validated order still pending
+```
+
+#### After
+
+```text
+Expected: records in order [(Key matching "order-123" and Value matching validated order)]
+     but: was item mismatch at index 0: key matched; value: still pending
+```
+
+Indexes start at zero. For different batch sizes, look for `missing record`
+or `unexpected extra record` at the first difference. For equal sizes,
+`out of order` means the records match the expectations in another order.
+The check uses Hamcrest's any-order matching. Use distinct expectations
+when order matters, since broad matchers can overlap.
+
+#### Capture a repeatable batch
+
+Hamcrest calls `matches` and `describeMismatch` separately. Reading a topic
+drains it, and polling advances the consumer. The source matchers keep
+an immutable list of the first batch from each source for their lifetime. Scope them to one
+test. A consumer timeout still throws `ConditionTimeoutException` with the
+expected and received counts. The partial batch remains available for diagnosis.
+
+To keep the assertion independent of the source, capture the batch once
+and reuse `RecordsInOrder` with a list of expectations.
+
+```java
+List<KafkaRecord<String, Order>> batch = outputTopic.readRecordsToList()
+    .stream().map(KafkaRecord::new).toList();
+MatcherAssert.assertThat(batch, new RecordsInOrder<>(new ListOf<>(validated)));
+```
+
+For a consumer, use `List.copyOf(new PolledRecords<>(consumer, policy))`.
+These copies are shallow. Keep keys, values and headers stable during the
+assertion. Store matchers query live state, so pause writes while checking it.
+Store diagnostics show up to three distinct examples in lexical order.
+
+Equality mismatches limit key and value previews to 160 characters and
+show up to 64 bytes of the requested header as UTF-8. These limits do not
+redact secrets. For sensitive fields, use a custom matcher that describes
+the rule and failure without printing the data. Avoid sensitive literals
+in expectations.
+
 ### Check state stores
 
 Reuse a domain matcher with the stores that your topology populates.
