@@ -46,6 +46,7 @@ Set of [Hamcrest](https://hamcrest.org/) custom matchers for testing Kafka Strea
 - A custom Hamcrest matcher to check the contents of records coming from TopologyTestDriver.
 - A custom Hamcrest matcher to check the contents of records consumed from a topic.
 - Hamcrest matchers for `KeyValueStore`, `WindowStore` and `SessionStore`.
+- Architecture tests against `Topology.describe()` without a broker or test driver.
 - A JUnit 5 extension to create, inject, and close a configured `TopologyTestDriver` for each test.
 
 ## 📥 Installation
@@ -163,6 +164,66 @@ final class PassThroughTopologyTest {
 ```
 
 The extension creates a fresh `TopologyTestDriver` before each test and closes it afterwards.
+
+### Topology architecture as code
+
+Give important processors, stores and endpoints stable names when you build
+your topology. Turn the connections that matter to your application into
+JUnit assertions. These tests inspect Kafka's public `TopologyDescription`
+without starting a broker or a `TopologyTestDriver`.
+
+For example, an order service reads from `orders`, writes to
+`validated-orders` and uses `orders-store`. Check those resources together,
+then verify that the validation processor owns the store reference.
+
+```java
+TopologyDescription graph = topology.describe();
+MatcherAssert.assertThat(
+    graph,
+    new TopologyContains(
+        new HasSourceTopic("orders"),
+        new HasSinkTopic("validated-orders"),
+        new HasStateStore("orders-store")
+    )
+);
+MatcherAssert.assertThat(
+    graph,
+    new HasProcessorConnectedToStore("validate-order", "orders-store")
+);
+```
+
+Each matcher also works alone or with Hamcrest `AllOf`, `AnyOf` and `IsNot`.
+Use an exact name or a `Matcher<String>`. For connections, pass two names
+or two matchers. Wrap an exact name in `IsEqual` when you mix the two.
+
+```java
+MatcherAssert.assertThat(
+    graph,
+    new AllOf<>(
+        new HasProcessor("validate-order"),
+        new HasConnection(new IsEqual<>("read-orders"), new StringStartsWith("validate-")),
+        new IsNot<>(new HasConnection("read-orders", "write-orders"))
+    )
+);
+```
+
+- `HasConnection` checks a direct edge between **node names**, in the given
+  direction. The example allows a path through validation but rejects a
+  direct edge from the source to the sink.
+- `HasSourceTopic` and `HasSinkTopic` check explicit **topic names**. On
+  failure, they list source patterns or dynamic sink nodes separately.
+  The matchers never run a topic extractor.
+- `HasStateStore` looks for a store reference on a processor.
+  `HasProcessorConnectedToStore` checks both names on the same processor.
+  Global visibility alone does not establish a connection.
+- The search includes global sources and their update processors.
+  `HasSubtopologyCount(2)` counts the local graphs that Kafka reports.
+  Global stores do not increase that count. You can also pass a `Matcher<Integer>`.
+
+Use explicit names such as `Named.as("validate-order")` for DSL operations
+that support them. Generated names can change when you edit the topology.
+Keep record and store assertions for runtime questions, such as whether a
+particular order passes validation.
 
 ### Compose record matchers
 
