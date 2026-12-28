@@ -38,14 +38,8 @@ import org.junit.jupiter.api.extension.ParameterResolver;
  *
  * @since 0.0.3
  */
-@SuppressWarnings("staticfree")
 public final class TopologyTestDriverExtension implements BeforeEachCallback,
     AfterEachCallback, ParameterResolver {
-
-    /**
-     * Constant for driver parameter.
-     */
-    private static final String DRIVER = "driver";
 
     /**
      * Default constructor.
@@ -64,7 +58,7 @@ public final class TopologyTestDriverExtension implements BeforeEachCallback,
         context.getStore(
             ExtensionContext.Namespace.create(TopologyTestDriverExtension.class)
         ).put(
-            TopologyTestDriverExtension.DRIVER,
+            TopologyTestDriver.class,
             new TopologyTestDriver(
                 annotation.topology().getDeclaredConstructor().newInstance().value(),
                 annotation.configuration().getDeclaredConstructor().newInstance().properties()
@@ -77,7 +71,7 @@ public final class TopologyTestDriverExtension implements BeforeEachCallback,
         Optional.ofNullable(
             context.getStore(
                 ExtensionContext.Namespace.create(TopologyTestDriverExtension.class)
-            ).remove(TopologyTestDriverExtension.DRIVER, TopologyTestDriver.class)
+            ).remove(TopologyTestDriver.class, TopologyTestDriver.class)
         ).ifPresent(TopologyTestDriver::close);
     }
 
@@ -98,7 +92,7 @@ public final class TopologyTestDriverExtension implements BeforeEachCallback,
         return Optional.ofNullable(
             context.getStore(
                 ExtensionContext.Namespace.create(TopologyTestDriverExtension.class)
-            ).get(TopologyTestDriverExtension.DRIVER, TopologyTestDriver.class)
+            ).get(TopologyTestDriver.class, TopologyTestDriver.class)
         ).orElseThrow(
             () -> new ParameterResolutionException("TopologyTestDriver has not been initialized")
         );
