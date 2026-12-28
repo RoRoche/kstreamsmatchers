@@ -32,7 +32,7 @@ import org.cactoos.Scalar;
 /**
  * In-memory state stores for matcher tests.
  *
- * @since 0.0.5
+ * @since 0.0.4
  */
 public final class StoreTopology implements Scalar<Topology> {
 
