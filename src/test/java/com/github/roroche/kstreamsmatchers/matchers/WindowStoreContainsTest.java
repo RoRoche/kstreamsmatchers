@@ -185,28 +185,51 @@ final class WindowStoreContainsTest {
     ) {
         Assertions.assertThrows(
             IllegalArgumentException.class,
-            new WindowStoreContainsTest.Evaluation(
+            new Evaluation(
                 new WindowStoreContains<>(
                     Instant.EPOCH,
                     Instant.ofEpochMilli(3000L),
-                    new HasValue<>(
-                        new BaseMatcher<Long>() {
-                            @Override
-                            public boolean matches(final Object value) {
-                                throw new IllegalArgumentException("Invalid aggregate");
-                            }
-
-                            @Override
-                            public void describeTo(final Description description) {
-                                description.appendText("a valid aggregate");
-                            }
-                        }
-                    )
+                    new HasValue<>(new WindowStoreContainsTest.InvalidAggregate())
                 ),
                 new WindowStoreContainsTest.Events(driver).value()
             ),
             "The original exception should reach the caller"
         );
+    }
+
+    @Test
+    void includesQueryBounds(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "An empty range should name its boundaries",
+            new Mismatch<>(
+                new WindowStoreContains<String, Long>(
+                    Instant.EPOCH, Instant.ofEpochMilli(1000L), new HasKey<>("abc")
+                ),
+                driver.getWindowStore("counts")
+            ).toString(),
+            new StringContains("[0, 1000]")
+        );
+    }
+
+    /**
+     * Simulate a failing business rule.
+     *
+     * @since 0.0.4
+     */
+    @SuppressWarnings("staticfree")
+    private static final class InvalidAggregate extends BaseMatcher<Long> {
+
+        @Override
+        public boolean matches(final Object value) {
+            throw new IllegalArgumentException("Invalid aggregate");
+        }
+
+        @Override
+        public void describeTo(final Description description) {
+            description.appendText("a valid aggregate");
+        }
     }
 
     /**

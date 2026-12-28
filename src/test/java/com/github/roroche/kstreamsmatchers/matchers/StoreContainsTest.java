@@ -191,6 +191,83 @@ final class StoreContainsTest {
         );
     }
 
+    @Test
+    void reportsEmptyStore(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "Missing entries need a clear diagnostic",
+            new Mismatch<>(
+                new StoreContains<String, String>(new HasKey<>("id")),
+                driver.getKeyValueStore("orders-store")
+            ).toString(),
+            new StringContains("store was empty")
+        );
+    }
+
+    @Test
+    void reportsEntryKey(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "A failed value should identify its entry",
+            new Mismatch<>(
+                new StoreContains<String, String>(new HasValue<>("wrong")),
+                new StoreContainsTest.Orders(driver).value()
+            ).toString(),
+            new StringContains("entry with key \"first\"")
+        );
+    }
+
+    @Test
+    void describesStoreExpectation() {
+        MatcherAssert.assertThat(
+            "The store description should include the expected value",
+            new StoreContains<String, String>(new HasValue<>("shipped")).toString(),
+            new StringContains("shipped")
+        );
+    }
+
+    @Test
+    void limitsExamples(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "Only three distinct examples should appear in lexical order",
+            new Mismatch<>(
+                new StoreContains<String, String>(new HasValue<>("wrong")),
+                new StoreContainsTest.ManyOrders(driver).value()
+            ).toString(),
+            new AllOf<>(
+                new StringContains("alpha"),
+                new StringContains("bravo"),
+                new StringContains("charlie"),
+                new IsNot<>(new StringContains("delta"))
+            )
+        );
+    }
+
+    /**
+     * More records than the sample limit.
+     *
+     * @param driver Topology driver
+     */
+    private record ManyOrders(TopologyTestDriver driver)
+        implements Scalar<KeyValueStore<String, String>> {
+
+        @Override
+        public KeyValueStore<String, String> value() {
+            final TestInputTopic<String, String> input = this.driver.createInputTopic(
+                "orders", Serdes.String().serializer(), Serdes.String().serializer()
+            );
+            input.pipeInput("delta", "pending");
+            input.pipeInput("charlie", "pending");
+            input.pipeInput("alpha", "pending");
+            input.pipeInput("bravo", "pending");
+            return this.driver.getKeyValueStore("orders-store");
+        }
+    }
+
     /**
      * Two distinct orders.
      *

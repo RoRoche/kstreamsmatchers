@@ -24,15 +24,13 @@
 package com.github.roroche.kstreamsmatchers.matchers;
 
 import com.github.roroche.kstreamsmatchers.KafkaRecord;
-import java.util.ArrayList;
-import java.util.List;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.apache.kafka.streams.KeyValue;
 import org.apache.kafka.streams.state.KeyValueIterator;
 import org.apache.kafka.streams.state.ReadOnlyKeyValueStore;
-import org.hamcrest.FeatureMatcher;
+import org.hamcrest.Description;
 import org.hamcrest.Matcher;
-import org.hamcrest.core.IsIterableContaining;
+import org.hamcrest.TypeSafeDiagnosingMatcher;
 
 /**
  * Match any entry, ignoring order and allowing other entries.
@@ -49,7 +47,12 @@ import org.hamcrest.core.IsIterableContaining;
 // @checkstyle ProtectedMethodInFinalClassCheck (100 lines)
 @SuppressWarnings("allpublic")
 public final class StoreContains<K, V>
-    extends FeatureMatcher<ReadOnlyKeyValueStore<K, V>, Iterable<KafkaRecord<K, V>>> {
+    extends TypeSafeDiagnosingMatcher<ReadOnlyKeyValueStore<K, V>> {
+
+    /**
+     * Entry expectation.
+     */
+    private final Matcher<? super KafkaRecord<K, V>> expected;
 
     /**
      * Match one entry.
@@ -57,21 +60,43 @@ public final class StoreContains<K, V>
      * @param expected Record expectation
      */
     public StoreContains(final Matcher<? super KafkaRecord<K, V>> expected) {
-        super(new IsIterableContaining<>(expected), "store with", "entries");
+        this.expected = expected;
     }
 
     @Override
-    protected Iterable<KafkaRecord<K, V>> featureValueOf(
-        final ReadOnlyKeyValueStore<K, V> store
+    public void describeTo(final Description description) {
+        description.appendText("store with entry ").appendDescriptionOf(this.expected);
+    }
+
+    @Override
+    @SuppressWarnings("allfinal")
+    protected boolean matchesSafely(
+        final ReadOnlyKeyValueStore<K, V> store, final Description description
     ) {
-        final List<KafkaRecord<K, V>> records = new ArrayList<>(0);
-        final KeyValueIterator<K, V> entries = store.all();
-        try (entries) {
-            while (entries.hasNext()) {
+        final StoreMismatches failures = new StoreMismatches();
+        boolean found = false;
+        try (KeyValueIterator<K, V> entries = store.all()) {
+            if (!entries.hasNext()) {
+                description.appendText("store was empty");
+            }
+            while (!found && entries.hasNext()) {
                 final KeyValue<K, V> entry = entries.next();
-                records.add(new KafkaRecord<>(new RecordHeaders(), entry.key, entry.value));
+                final KafkaRecord<K, V> candidate = new KafkaRecord<>(
+                    new RecordHeaders(), entry.key, entry.value
+                );
+                found = this.expected.matches(candidate);
+                if (!found && !(description instanceof Description.NullDescription)) {
+                    failures.add(
+                        (final Description detail) -> {
+                            detail.appendText("entry with key ").appendValue(entry.key)
+                                .appendText(": ");
+                            this.expected.describeMismatch(candidate, detail);
+                        }
+                    );
+                }
             }
         }
-        return records;
+        description.appendDescriptionOf(failures);
+        return found;
     }
 }

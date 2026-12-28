@@ -97,12 +97,18 @@ public final class WindowStoreContains<K, V>
     protected boolean matchesSafely(
         final ReadOnlyWindowStore<K, V> store, final Description description
     ) {
+        final StoreMismatches failures = new StoreMismatches();
         boolean found = false;
         try (
             KeyValueIterator<Windowed<K>, V> entries = store.fetchAll(this.from, this.until)
         ) {
             if (!entries.hasNext()) {
-                description.appendText("no windows in range");
+                description.appendText(
+                    String.format(
+                        "no windows in range [%d, %d]",
+                        this.from.toEpochMilli(), this.until.toEpochMilli()
+                    )
+                );
             }
             while (!found && entries.hasNext()) {
                 final KeyValue<Windowed<K>, V> entry = entries.next();
@@ -111,13 +117,19 @@ public final class WindowStoreContains<K, V>
                     Optional.of(entry.key.window().start())
                 );
                 found = this.expected.matches(candidate);
-                if (!found) {
-                    description.appendText(" window starting at ")
-                        .appendValue(entry.key.window().start()).appendText(" ");
-                    this.expected.describeMismatch(candidate, description);
+                if (!found && !(description instanceof Description.NullDescription)) {
+                    failures.add(
+                        (final Description detail) -> {
+                            detail.appendText("window ").appendValue(entry.key.key())
+                                .appendText(" starting at ").appendValue(entry.key.window().start())
+                                .appendText(": ");
+                            this.expected.describeMismatch(candidate, detail);
+                        }
+                    );
                 }
             }
         }
+        description.appendDescriptionOf(failures);
         return found;
     }
 }

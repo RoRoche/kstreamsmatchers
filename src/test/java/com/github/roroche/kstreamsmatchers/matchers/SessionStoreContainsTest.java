@@ -214,6 +214,22 @@ final class SessionStoreContainsTest {
         );
     }
 
+    @Test
+    void identifiesSession(
+        @WithTopologyTestDriver final TopologyTestDriver driver
+    ) {
+        MatcherAssert.assertThat(
+            "Incorrect boundaries should identify the key and interval",
+            new Mismatch<>(
+                new SessionStoreContains<String, Long>(
+                    new HasKey<>("order-1"), new IsEqual<>(1000L), new IsEqual<>(5000L)
+                ),
+                new SessionStoreContainsTest.Events(driver).value()
+            ).toString(),
+            new StringContains("session \"order-1\" [1000, 1500]")
+        );
+    }
+
     /**
      * Events for a single order.
      *

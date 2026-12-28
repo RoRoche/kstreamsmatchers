@@ -91,6 +91,7 @@ public final class SessionStoreContains<K, V>
     protected boolean matchesSafely(
         final ReadOnlySessionStore<K, V> store, final Description description
     ) {
+        final StoreMismatches failures = new StoreMismatches();
         boolean found = false;
         try (KeyValueIterator<Windowed<K>, V> entries = store.fetch(null, null)) {
             if (!entries.hasNext()) {
@@ -103,18 +104,26 @@ public final class SessionStoreContains<K, V>
                     Optional.of(entry.key.window().start())
                 );
                 final long finish = entry.key.window().end();
-                if (this.expected.matches(candidate)) {
-                    found = this.end.matches(finish);
-                    if (!found) {
-                        description.appendText(" session end ");
-                        this.end.describeMismatch(finish, description);
-                    }
-                } else {
-                    description.appendText(" session ");
-                    this.expected.describeMismatch(candidate, description);
+                final boolean matches = this.expected.matches(candidate);
+                found = matches && this.end.matches(finish);
+                if (!found && !(description instanceof Description.NullDescription)) {
+                    failures.add(
+                        (final Description detail) -> {
+                            detail.appendText("session ").appendValue(entry.key.key()).appendText(
+                                String.format(" [%d, %d]: ", entry.key.window().start(), finish)
+                            );
+                            if (matches) {
+                                detail.appendText("session end ");
+                                this.end.describeMismatch(finish, detail);
+                            } else {
+                                this.expected.describeMismatch(candidate, detail);
+                            }
+                        }
+                    );
                 }
             }
         }
+        description.appendDescriptionOf(failures);
         return found;
     }
 }
