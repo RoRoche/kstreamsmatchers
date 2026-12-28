@@ -45,6 +45,7 @@ Set of [Hamcrest](https://hamcrest.org/) custom matchers for testing Kafka Strea
 
 - A custom Hamcrest matcher to check the contents of records coming from TopologyTestDriver.
 - A custom Hamcrest matcher to check the contents of records consumed from a topic.
+- Hamcrest matchers for `KeyValueStore`, `WindowStore` and `SessionStore`.
 - A JUnit 5 extension to create, inject, and close a configured `TopologyTestDriver` for each test.
 
 ## 📥 Installation
@@ -208,6 +209,72 @@ MatcherAssert.assertThat(
 Each `OutputTopicContains` or `ConsumerPolls` instance reads one batch per source
 and reuses it for repeated checks and mismatch descriptions. Create a fresh
 source matcher for the next batch. You can reuse the record matchers.
+
+### Check state stores
+
+Reuse a domain matcher with the stores that your topology populates.
+Each assertion reads the current state without changing it.
+
+```java
+Matcher<KafkaRecord<String, Order>> order = new KeyValueMatches<>(
+    new IsEqual<>("order-123"), new IsValidatedOrder()
+);
+MatcherAssert.assertThat(
+    driver.getKeyValueStore("orders-store"),
+    new StoreContains<>(order)
+);
+MatcherAssert.assertThat(
+    driver.getKeyValueStore("orders-store"),
+    new StoreDoesNotContainKey<>("order-456")
+);
+```
+
+`StoreContains` accepts a match anywhere in the store and allows extra entries.
+Use Hamcrest `AllOf` with one `StoreContains` per expectation. Each expectation
+searches independently, so the same entry can match both. Store entries
+have no Kafka record headers.
+
+```java
+KeyValueStore<String, Order> orders = driver.getKeyValueStore("orders-store");
+MatcherAssert.assertThat(
+    orders,
+    new AllOf<>(new StoreContainsKey<>("order-123"), new StoreHasSize(1L))
+);
+MatcherAssert.assertThat(driver.getKeyValueStore("pending"), new StoreIsEmpty());
+```
+
+`StoreHasSize` counts all entries for an exact result. It never uses
+`approximateNumEntries()`. `StoreIsEmpty` checks whether a first entry exists.
+
+#### Windows and sessions
+
+`WindowStoreContains` checks window **start times** between two inclusive
+`Instant` bounds. A window that starts before the range and overlaps it does
+not qualify. Use `HasTimestamp` to match the start in epoch milliseconds.
+
+```java
+MatcherAssert.assertThat(
+    driver.getWindowStore("orders-by-minute"),
+    new WindowStoreContains<>(
+        Instant.ofEpochMilli(60000L),
+        Instant.ofEpochMilli(120000L),
+        new AllOf<>(order, new HasTimestamp(new IsEqual<>(60000L)))
+    )
+);
+```
+
+`SessionStoreContains` checks the entry, start and end on **one stored entry**.
+Both boundary matchers receive epoch milliseconds. The record time is the
+window start. Neither matcher requires a particular iteration order.
+
+```java
+MatcherAssert.assertThat(
+    driver.getSessionStore("order-sessions"),
+    new SessionStoreContains<>(
+        order, new IsEqual<>(1000L), new IsEqual<>(1500L)
+    )
+);
+```
 
 ## 🤝 Contributing
 
